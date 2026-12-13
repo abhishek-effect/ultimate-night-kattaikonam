@@ -387,9 +387,11 @@ export default function App() {
         e.preventDefault();
         handleToggleLight();
       } else if (e.code === 'KeyM') {
+        if (!gameState?.johann?.enabled) return;
         e.preventDefault();
         handleToggleMask();
       } else if (e.code === 'KeyA') {
+        if (!gameState?.ab?.enabled) return;
         e.preventDefault();
         handlePlayScare(gameState.isMonitorOpen ? gameState.currentCam : 'CORRIDOR_C');
       }
@@ -448,6 +450,7 @@ export default function App() {
             ryanPenetratedMessage={ryanPenetratedMessage}
             sjinilHackedMessage={sjinilHackedMessage}
             onRefreshState={() => setGameState(refreshGameState(gameState))}
+            onGameEvent={handleGameEvent}
           />
 
           {gameState.isMonitorOpen && (

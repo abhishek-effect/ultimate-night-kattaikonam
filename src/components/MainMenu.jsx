@@ -720,17 +720,11 @@ export default function MainMenu({
                           : 'bg-neutral-950/80 border-neutral-800 hover:border-neutral-600 opacity-60 hover:opacity-100'
                       }`}
                     >
-                      <div className="relative w-full h-24 sm:h-28 rounded-lg overflow-hidden bg-black mb-1.5 flex items-center justify-center">
-                        <img
-                          src={room.image}
-                          alt=""
-                          aria-hidden="true"
-                          className="absolute inset-0 w-full h-full object-cover blur-sm scale-110 opacity-30 pointer-events-none"
-                        />
+                      <div className="relative w-full h-16 sm:h-20 rounded-lg overflow-hidden bg-black mb-1.5">
                         <img
                           src={room.image}
                           alt={room.name}
-                          className={`relative w-full h-full object-contain filter contrast-110 transition duration-150 ${
+                          className={`w-full h-full object-cover filter contrast-110 transition duration-150 ${
                             isSelected ? 'brightness-105' : 'brightness-60 grayscale-25'
                           }`}
                         />

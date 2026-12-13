@@ -29,7 +29,8 @@ export default function OfficeView({
   isDisplayFlashing = false,
   ryanPenetratedMessage = null,
   sjinilHackedMessage = null,
-  onRefreshState = () => {}
+  onRefreshState = () => {},
+  onGameEvent = null
 }) {
   const [isTerminalModalOpen, setIsTerminalModalOpen] = useState(false);
   const [isWirePuzzleOpen, setIsWirePuzzleOpen] = useState(false);
@@ -65,7 +66,7 @@ export default function OfficeView({
     const width = window.innerWidth;
     const clientX = e.clientX;
     const ratio = (clientX / width) * 2 - 1;
-    const maxPan = isPortrait ? 28 : 2.8;
+    const maxPan = isPortrait ? 28 : 12;
     setPanX(ratio * maxPan);
   };
 
@@ -80,7 +81,7 @@ export default function OfficeView({
     if (gameState.isMonitorOpen || touchStartXRef.current === null || !e.touches[0]) return;
     const clientX = e.touches[0].clientX;
     const diff = clientX - touchStartXRef.current;
-    const maxPan = isPortrait ? 30 : 2.8;
+    const maxPan = isPortrait ? 30 : 16;
     const newPan = currentPanRef.current - (diff / window.innerWidth) * (maxPan * 2.2);
     setPanX(Math.max(-maxPan, Math.min(maxPan, newPan)));
   };
@@ -131,8 +132,8 @@ export default function OfficeView({
       <div
         className="absolute inset-0 transition-transform duration-100 ease-out"
         style={{
-          width: isPortrait ? '230vw' : '106vw',
-          left: isPortrait ? '-65vw' : '-3vw',
+          width: isPortrait ? '230vw' : '120vw',
+          left: isPortrait ? '-65vw' : '-10vw',
           transform: `translateX(${-panX}%)`
         }}
       >
@@ -303,50 +304,6 @@ export default function OfficeView({
           </div>
         )}
 
-        {/* Auxiliary Power Generator */}
-        {Boolean(gameState.isGeneratorAvailable) && (
-          <div
-            onClick={(e) => {
-              e.stopPropagation();
-              if (!gameState.isGeneratorUsed) setIsWirePuzzleOpen(true);
-            }}
-            className={`absolute bottom-[45%] sm:bottom-[46%] md:bottom-[46.5%] left-[3.5%] sm:left-[4%] md:left-[4.5%] pointer-events-auto w-20 h-26 sm:w-26 sm:h-30 md:w-30 md:h-34 lg:w-34 lg:h-38 rounded-xl border-2 transition active:scale-95 flex flex-col justify-between p-1.5 sm:p-2 cursor-pointer shadow-2xl ${
-              gameState.isBlackout ? 'z-36' : 'z-18'
-            } ${
-              gameState.isGeneratorUsed
-                ? 'bg-neutral-950/90 border-neutral-800 opacity-60 cursor-not-allowed'
-                : gameState.isGeneratorPrimed
-                ? 'bg-cyan-950/95 border-cyan-400 text-cyan-300 shadow-[0_0_25px_rgba(34,211,238,0.7)] animate-pulse'
-                : gameState.isBlackout || gameState.power < 20
-                ? 'bg-yellow-950/95 border-yellow-400 shadow-[0_0_30px_rgba(250,204,21,0.9)] animate-pulse'
-                : 'bg-neutral-900/90 border-neutral-700 hover:border-yellow-400 shadow-[0_0_15px_rgba(0,0,0,0.8)]'
-            }`}
-            title="Auxiliary Power Generator"
-          >
-            <div className="h-2 rounded bg-[repeating-linear-gradient(45deg,#ca8a04,#ca8a04_6px,#171717_6px,#171717_12px)] opacity-80" />
-            <div className="flex flex-col items-center justify-center my-auto space-y-1">
-              <div className="flex items-center gap-1">
-                <Zap
-                  size={16}
-                  className={
-                    gameState.isGeneratorUsed
-                      ? 'text-gray-600'
-                      : gameState.isGeneratorPrimed
-                      ? 'text-cyan-400 animate-pulse'
-                      : 'text-yellow-500 animate-pulse'
-                  }
-                />
-                <span className="text-[8px] sm:text-[9.5px] font-black font-mono tracking-widest text-white">
-                  GEN-01
-                </span>
-              </div>
-            </div>
-            <div className="text-center font-mono text-[6.5px] sm:text-[7.5px] text-gray-400 uppercase tracking-tighter border-t border-neutral-800 pt-0.5">
-              {gameState.isGeneratorUsed ? 'DEPLETED' : gameState.isGeneratorPrimed ? 'ARMED (0%)' : '+10-15% AT 0%'}
-            </div>
-          </div>
-        )}
-
         {/* Scare Subtitle */}
         {scareSubtitle && (
           <div className="absolute top-[38%] right-[11%] sm:right-[13%] z-35 pointer-events-none animate-bounce">
@@ -357,50 +314,101 @@ export default function OfficeView({
           </div>
         )}
 
-        {/* Security Desk Monitor (Item 11) */}
-        <div className="absolute bottom-[46%] sm:bottom-[47%] md:bottom-[47.5%] left-[8%] sm:left-[9%] md:left-[10%] z-18 pointer-events-auto w-32 h-28 sm:w-38 sm:h-33 md:w-46 md:h-40 lg:w-52 lg:h-45">
-          <DeskMonitor
-            gameState={gameState}
-            onOpenModal={() => setIsTerminalModalOpen(true)}
-            isDisplayFlashing={isDisplayFlashing}
-            className="w-full h-full"
-          />
-        </div>
-
-        {/* Security Mask on Desk */}
+        {/* Desk Equipment Row: Generator, Monitor, and Mask with clean non-overlapping spacing */}
         <div
-          onClick={(e) => {
-            e.stopPropagation();
-            if (!gameState.isBlackout && !gameState.isOmrUploading) onToggleMask();
-          }}
-          className={`absolute bottom-[44%] sm:bottom-[45%] md:bottom-[45.5%] left-[13.8%] sm:left-[14.5%] md:left-[15%] pointer-events-auto cursor-pointer transition-all duration-150 group active:scale-95 flex flex-col items-center ${
+          className={`absolute bottom-[41%] sm:bottom-[43%] md:bottom-[45%] left-[3%] sm:left-[4%] md:left-[5%] pointer-events-none flex items-end gap-4 sm:gap-6 md:gap-8 ${
             gameState.isBlackout ? 'z-36' : 'z-20'
-          } ${gameState.isMaskOn ? 'opacity-45 scale-95' : 'opacity-95 hover:opacity-100 hover:scale-105'}`}
-          title={gameState.isMaskOn ? 'Security Mask (Equipped - Click to Remove) [M]' : 'Security Mask (Click to Wear) [M]'}
+          }`}
         >
-          <div className="relative w-14 h-13 sm:w-17 sm:h-16 md:w-21 md:h-19 lg:w-25 lg:h-23 filter drop-shadow-[0_8px_16px_rgba(0,0,0,0.9)]">
-            <img
-              src="./Fnak photos/mask.webp"
-              alt="Security Mask on Desk"
-              className={`w-full h-full object-contain pointer-events-none transition duration-200 ${
-                gameState.isMaskOn ? 'filter grayscale contrast-75 brightness-75' : 'group-hover:brightness-115'
+          {/* Auxiliary Power Generator */}
+          {Boolean(gameState.isGeneratorAvailable) && (
+            <div
+              onClick={(e) => {
+                e.stopPropagation();
+                if (!gameState.isGeneratorUsed) setIsWirePuzzleOpen(true);
+              }}
+              className={`pointer-events-auto shrink-0 w-20 h-26 sm:w-24 sm:h-28 md:w-28 md:h-32 lg:w-32 lg:h-36 rounded-xl border-2 transition active:scale-95 flex flex-col justify-between p-1.5 sm:p-2 cursor-pointer shadow-2xl ${
+                gameState.isGeneratorUsed
+                  ? 'bg-neutral-950/90 border-neutral-800 opacity-60 cursor-not-allowed'
+                  : gameState.isGeneratorPrimed
+                  ? 'bg-cyan-950/95 border-cyan-400 text-cyan-300 shadow-[0_0_25px_rgba(34,211,238,0.7)] animate-pulse'
+                  : gameState.isBlackout || gameState.power < 20
+                  ? 'bg-yellow-950/95 border-yellow-400 shadow-[0_0_30px_rgba(250,204,21,0.9)] animate-pulse'
+                  : 'bg-neutral-900/90 border-neutral-700 hover:border-yellow-400 shadow-[0_0_15px_rgba(0,0,0,0.8)]'
               }`}
-              loading="eager"
+              title="Auxiliary Power Generator"
+            >
+              <div className="h-2 rounded bg-[repeating-linear-gradient(45deg,#ca8a04,#ca8a04_6px,#171717_6px,#171717_12px)] opacity-80" />
+              <div className="flex flex-col items-center justify-center my-auto space-y-1">
+                <div className="flex items-center gap-1">
+                  <Zap
+                    size={16}
+                    className={
+                      gameState.isGeneratorUsed
+                        ? 'text-gray-600'
+                        : gameState.isGeneratorPrimed
+                        ? 'text-cyan-400 animate-pulse'
+                        : 'text-yellow-500 animate-pulse'
+                    }
+                  />
+                  <span className="text-[8px] sm:text-[9.5px] font-black font-mono tracking-widest text-white">
+                    GEN-01
+                  </span>
+                </div>
+              </div>
+              <div className="text-center font-mono text-[6.5px] sm:text-[7.5px] text-gray-400 uppercase tracking-tighter border-t border-neutral-800 pt-0.5">
+                {gameState.isGeneratorUsed ? 'DEPLETED' : gameState.isGeneratorPrimed ? 'ARMED (0%)' : '+10-15% AT 0%'}
+              </div>
+            </div>
+          )}
+
+          {/* Security Desk Monitor (Item 11) */}
+          <div className="pointer-events-auto shrink-0 w-30 h-26 sm:w-36 sm:h-31 md:w-44 md:h-38 lg:w-48 lg:h-42">
+            <DeskMonitor
+              gameState={gameState}
+              onOpenModal={() => setIsTerminalModalOpen(true)}
+              isDisplayFlashing={isDisplayFlashing}
+              className="w-full h-full"
             />
           </div>
-          <div
-            className={`mt-0.5 px-1.5 py-0.5 rounded text-[6.5px] sm:text-[7.5px] font-mono font-bold tracking-wider border shadow-md transition ${
-              gameState.isMaskOn
-                ? 'bg-neutral-900/90 border-neutral-700 text-neutral-400'
-                : 'bg-black/85 border-yellow-500/70 text-yellow-300'
-            }`}
-          >
-            {gameState.isMaskOn ? 'MASK: WORN [M]' : 'MASK: WEAR [M]'}
-          </div>
+
+          {/* Security Mask on Desk (Only appears when Johann is selected) */}
+          {Boolean(gameState.johann?.enabled) && (
+            <div
+              onClick={(e) => {
+                e.stopPropagation();
+                if (!gameState.isBlackout && !gameState.isOmrUploading) onToggleMask();
+              }}
+              className={`pointer-events-auto shrink-0 cursor-pointer transition-all duration-150 group active:scale-95 flex flex-col items-center ${
+                gameState.isMaskOn ? 'opacity-45 scale-95' : 'opacity-95 hover:opacity-100 hover:scale-105'
+              }`}
+              title={gameState.isMaskOn ? 'Security Mask (Equipped - Click to Remove) [M]' : 'Security Mask (Click to Wear) [M]'}
+            >
+              <div className="relative w-14 h-13 sm:w-16 sm:h-15 md:w-20 md:h-18 lg:w-24 lg:h-22 filter drop-shadow-[0_8px_16px_rgba(0,0,0,0.9)]">
+                <img
+                  src="./Fnak photos/mask.webp"
+                  alt="Security Mask on Desk"
+                  className={`w-full h-full object-contain pointer-events-none transition duration-200 ${
+                    gameState.isMaskOn ? 'filter grayscale contrast-75 brightness-75' : 'group-hover:brightness-115'
+                  }`}
+                  loading="eager"
+                />
+              </div>
+              <div
+                className={`mt-0.5 px-1.5 py-0.5 rounded text-[6.5px] sm:text-[7.5px] font-mono font-bold tracking-wider border shadow-md transition ${
+                  gameState.isMaskOn
+                    ? 'bg-neutral-900/90 border-neutral-700 text-neutral-400'
+                    : 'bg-black/85 border-yellow-500/70 text-yellow-300'
+                }`}
+              >
+                {gameState.isMaskOn ? 'MASK: WORN [M]' : 'MASK: WEAR [M]'}
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Desk Fan */}
-        <div className="absolute bottom-6 sm:bottom-8 left-[16%] sm:left-[17%] z-15 pointer-events-none w-32 h-40 sm:w-40 sm:h-48 md:w-48 md:h-56">
+        <div className="absolute bottom-4 sm:bottom-6 left-[18%] sm:left-[20%] z-15 pointer-events-none w-28 h-36 sm:w-36 sm:h-44 md:w-44 md:h-52">
           <DeskFan isBlackout={gameState.isBlackout} className="w-full h-full" />
         </div>
 
@@ -450,29 +458,31 @@ export default function OfficeView({
             </span>
           </div>
 
-          {/* 3. SCARE AUDIO BUTTON */}
-          <div className="flex flex-col items-center gap-0.5">
-            <button
-              onClick={onPlayScare}
-              disabled={gameState.isBlackout || isScareCooldown || isSoundsBroken}
-              className={`w-12 h-12 sm:w-16 sm:h-16 rounded-full border-3 sm:border-4 flex flex-col items-center justify-center font-bold text-xs transition active:scale-90 shadow-xl cursor-pointer ${
-                isSoundsBroken
-                  ? 'bg-neutral-900 border-neutral-700 text-red-500 cursor-not-allowed'
-                  : isScareCooldown
-                  ? 'bg-neutral-800 border-neutral-700 text-gray-500 cursor-not-allowed'
-                  : 'bg-red-800 hover:bg-red-700 border-red-500 text-white shadow-[0_0_20px_rgba(220,38,38,0.8)] animate-pulse'
-              }`}
-              title={isSoundsBroken ? 'Sounds subsystem offline' : isScareCooldown ? `Cooldown (${scareSecs}s)` : 'Play Scare Audio [A]'}
-            >
-              <Volume2 size={16} className={isScareCooldown || isSoundsBroken ? 'text-gray-500' : 'text-yellow-300'} />
-              <span className="text-[7.5px] sm:text-[9px] mt-0.5 tracking-wider font-mono">
-                {isSoundsBroken ? 'ERR' : isScareCooldown ? `${scareSecs}s` : 'SCARE'}
+          {/* 3. SCARE AUDIO BUTTON (Only when Abhishek is selected) */}
+          {Boolean(gameState.ab?.enabled) && (
+            <div className="flex flex-col items-center gap-0.5">
+              <button
+                onClick={onPlayScare}
+                disabled={gameState.isBlackout || isScareCooldown || isSoundsBroken}
+                className={`w-12 h-12 sm:w-16 sm:h-16 rounded-full border-3 sm:border-4 flex flex-col items-center justify-center font-bold text-xs transition active:scale-90 shadow-xl cursor-pointer ${
+                  isSoundsBroken
+                    ? 'bg-neutral-900 border-neutral-700 text-red-500 cursor-not-allowed'
+                    : isScareCooldown
+                    ? 'bg-neutral-800 border-neutral-700 text-gray-500 cursor-not-allowed'
+                    : 'bg-red-800 hover:bg-red-700 border-red-500 text-white shadow-[0_0_20px_rgba(220,38,38,0.8)] animate-pulse'
+                }`}
+                title={isSoundsBroken ? 'Sounds subsystem offline' : isScareCooldown ? `Cooldown (${scareSecs}s)` : 'Play Scare Audio [A]'}
+              >
+                <Volume2 size={16} className={isScareCooldown || isSoundsBroken ? 'text-gray-500' : 'text-yellow-300'} />
+                <span className="text-[7.5px] sm:text-[9px] mt-0.5 tracking-wider font-mono">
+                  {isSoundsBroken ? 'ERR' : isScareCooldown ? `${scareSecs}s` : 'SCARE'}
+                </span>
+              </button>
+              <span className={`text-[8px] sm:text-[9px] font-bold font-mono tracking-wider ${isSoundsBroken ? 'text-red-500' : isScareCooldown ? 'text-neutral-500' : 'text-red-400'}`}>
+                {isSoundsBroken ? '● OFFLINE' : isScareCooldown ? `● ${scareSecs}s` : '○ READY'}
               </span>
-            </button>
-            <span className={`text-[8px] sm:text-[9px] font-bold font-mono tracking-wider ${isSoundsBroken ? 'text-red-500' : isScareCooldown ? 'text-neutral-500' : 'text-red-400'}`}>
-              {isSoundsBroken ? '● OFFLINE' : isScareCooldown ? `● ${scareSecs}s` : '○ READY'}
-            </span>
-          </div>
+            </div>
+          )}
         </div>
       </div>
 
@@ -569,6 +579,7 @@ export default function OfficeView({
         gameState={gameState}
         onCompleteUpload={onOmrComplete}
         onRefreshState={onRefreshState}
+        onGameEvent={onGameEvent}
       />
     </div>
   );

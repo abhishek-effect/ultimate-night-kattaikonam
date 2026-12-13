@@ -17,7 +17,6 @@ export default function DeskMonitor({
 
   const isInternetDown = gameState.maintenance?.internet === 'ERROR';
   const hasMaintError = ['internet', 'cameras', 'sounds', 'vents'].some(s => gameState.maintenance?.[s] === 'ERROR');
-  const hasSuspiciousExe = gameState.ryan?.enabled && gameState.ryan.files?.some(f => f.type === 'exe' && !f.deleted);
 
   const handleClick = (e) => {
     e.stopPropagation();
@@ -94,16 +93,15 @@ export default function DeskMonitor({
                 </span>
               </div>
 
-              {/* Button 2: Files */}
-              <div className="flex flex-col items-center bg-black/70 hover:bg-amber-950/80 border border-amber-500/60 p-1 rounded transition group/btn cursor-pointer relative">
-                <Folder size={14} className="text-amber-400 group-hover/btn:scale-110" />
-                <span className="text-[7px] font-bold text-white mt-0.5 uppercase tracking-tighter">
-                  FILES
-                </span>
-                {hasSuspiciousExe && (
-                  <span className="w-1.5 h-1.5 rounded-full bg-red-500 animate-ping absolute -top-0.5 -right-0.5" />
-                )}
-              </div>
+              {/* Button 2: Files (Only when Ryan is selected) */}
+              {Boolean(gameState.ryan?.enabled) && (
+                <div className="flex flex-col items-center bg-black/70 hover:bg-amber-950/80 border border-amber-500/60 p-1 rounded transition group/btn cursor-pointer relative">
+                  <Folder size={14} className="text-amber-400 group-hover/btn:scale-110" />
+                  <span className="text-[7px] font-bold text-white mt-0.5 uppercase tracking-tighter">
+                    FILES
+                  </span>
+                </div>
+              )}
 
               {/* Button 3: Maintain */}
               <div className="flex flex-col items-center bg-black/70 hover:bg-emerald-950/80 border border-emerald-500/60 p-1 rounded transition group/btn cursor-pointer relative">

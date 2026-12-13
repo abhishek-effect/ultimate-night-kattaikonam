@@ -85,7 +85,7 @@ export default function CameraMonitor({
         name: 'AB',
         photo: './assets/images/ab-cutout.png',
         pose: 'Lurking in Room',
-        posClass: 'bottom-8 sm:bottom-10 right-[20%] sm:right-[30%] w-36 sm:w-48 md:w-64'
+        posClass: 'bottom-8 sm:bottom-10 right-[22%] w-36 sm:w-48 md:w-64'
       });
     }
 
@@ -95,7 +95,7 @@ export default function CameraMonitor({
         name: 'AADESH',
         photo: './assets/images/aadesh-frontfacing-cutout.png',
         pose: 'Stalking Corridor',
-        posClass: 'bottom-8 sm:bottom-10 left-[25%] sm:left-[34%] w-40 sm:w-52 md:w-64'
+        posClass: 'bottom-8 sm:bottom-10 left-[30%] w-40 sm:w-52 md:w-64'
       });
     }
 
@@ -106,14 +106,14 @@ export default function CameraMonitor({
           name: 'DIPU',
           photo: './assets/images/dipu-frontfacing-cutout.png',
           pose: 'Dormant in Supply Room',
-          posClass: 'bottom-8 sm:bottom-10 left-[20%] sm:left-[32%] w-36 sm:w-48 md:w-60'
+          posClass: 'bottom-8 sm:bottom-10 left-[24%] w-36 sm:w-48 md:w-60'
         });
       } else if (gameState.dipu.room === activeRoom.id && gameState.dipu.stage === 1) {
         threats.push({
           name: 'DIPU',
           photo: './assets/images/dipu-random-cutout.png',
           pose: 'ALERT! Peeking Out!',
-          posClass: 'bottom-6 sm:bottom-8 left-[24%] sm:left-[33%] w-44 sm:w-56 md:w-72'
+          posClass: 'bottom-6 sm:bottom-8 left-[28%] w-44 sm:w-56 md:w-72'
         });
       } else if (activeRoom.id === 'CORRIDOR_A' && gameState.dipu.stage === 2) {
         threats.push({
@@ -131,7 +131,7 @@ export default function CameraMonitor({
         name: 'JOHANN',
         photo: './Fnak photos/Enemies/johann-2.png',
         pose: 'Roaming Facility',
-        posClass: 'bottom-6 sm:bottom-8 left-[18%] sm:left-[30%] w-36 sm:w-48 md:w-60'
+        posClass: 'bottom-6 sm:bottom-8 left-[20%] w-36 sm:w-48 md:w-60'
       });
     }
 
@@ -150,7 +150,7 @@ export default function CameraMonitor({
           name: 'MAHADEV',
           photo,
           pose: `Music Box Counter: ${Math.round(gameState.mahadev.counter)}%`,
-          posClass: 'bottom-6 sm:bottom-8 left-1/2 -translate-x-1/2 w-40 sm:w-52 md:w-64'
+          posClass: 'bottom-6 sm:bottom-8 left-[35%] w-40 sm:w-52 md:w-64'
         });
       }
     }
@@ -165,8 +165,8 @@ export default function CameraMonitor({
   const isScareCooldown = gameState.scareCooldown > 0;
   const cooldownSecs = Math.ceil(gameState.scareCooldown);
 
-  // Vents toggle available if Ritul is chosen OR vents maintenance is enabled
-  const canSwitchToVents = Boolean(gameState.ritul?.enabled || gameState.maintenance?.vents);
+  // Vents toggle available ONLY when Ritul is selected
+  const canSwitchToVents = Boolean(gameState.ritul?.enabled);
 
   return (
     <div className="fixed inset-0 z-45 bg-black flex flex-col justify-between overflow-hidden monitor-flip-up select-none font-mono">
@@ -174,26 +174,14 @@ export default function CameraMonitor({
       <div className="relative flex-1 w-full h-full overflow-hidden bg-neutral-950 flex items-center justify-center">
         {/* Pre-mounted image for current room or vent */}
         {!isCamerasBroken ? (
-          <>
-            {/* Ambient dimmed fill so widescreen edges match the feed without zooming the main photo */}
-            <img
-              key={`${activeRoom.id}-bg`}
-              src={activeRoom.image}
-              alt=""
-              aria-hidden="true"
-              loading="eager"
-              decoding="sync"
-              className="absolute inset-0 w-full h-full object-cover blur-2xl scale-105 opacity-25 brightness-50 pointer-events-none z-0"
-            />
-            <img
-              key={activeRoom.id}
-              src={activeRoom.image}
-              alt={activeRoom.name}
-              loading="eager"
-              decoding="sync"
-              className="relative w-full h-full object-contain filter brightness-[0.82] contrast-125 transition-opacity duration-75 opacity-100 z-10"
-            />
-          </>
+          <img
+            key={activeRoom.id}
+            src={activeRoom.image}
+            alt={activeRoom.name}
+            loading="eager"
+            decoding="sync"
+            className="absolute inset-0 w-full h-full object-cover filter brightness-[0.78] contrast-125 transition-opacity duration-75 opacity-100 z-10"
+          />
         ) : (
           <div className="absolute inset-0 z-15 bg-black flex flex-col items-center justify-center static-fuzz text-center p-4">
             <EyeOff size={48} className="text-red-500 animate-pulse mb-3" />
@@ -368,7 +356,23 @@ export default function CameraMonitor({
         )}
 
         {/* ASYMMETRICAL BUILDING & VENTS FACILITY MAP (Item 7) */}
-        <div className="absolute bottom-11 sm:bottom-16 md:bottom-20 right-2 sm:right-6 z-40 bg-neutral-950/95 backdrop-blur-md border border-emerald-500/80 sm:border-2 p-1.5 sm:p-2.5 rounded-xl shadow-2xl pointer-events-auto w-[230px] sm:w-[320px] md:w-[380px]">
+        <div className="absolute bottom-11 sm:bottom-16 md:bottom-20 right-2 sm:right-6 z-40 bg-neutral-950/95 backdrop-blur-md border border-emerald-500/80 sm:border-2 p-1.5 sm:p-2.5 rounded-xl shadow-2xl pointer-events-auto w-[240px] sm:w-[330px] md:w-[390px]">
+          {/* Prominent SWITCH TO VENTS CAM button when Ritul is active */}
+          {canSwitchToVents && (
+            <button
+              onClick={onToggleVentMode}
+              className={`w-full mb-2 py-2 sm:py-2.5 px-3 rounded-lg text-xs sm:text-sm font-black uppercase tracking-wider border-2 transition cursor-pointer active:scale-95 flex items-center justify-center gap-2 shadow-lg ${
+                isVents
+                  ? 'bg-emerald-700 hover:bg-emerald-600 border-emerald-400 text-white shadow-[0_0_16px_rgba(16,185,129,0.7)]'
+                  : 'bg-cyan-700 hover:bg-cyan-600 border-cyan-300 text-white shadow-[0_0_18px_rgba(34,211,238,0.75)] animate-pulse'
+              }`}
+              title={isVents ? 'Switch back to Room Cameras' : 'Switch to Vent Cams to track Ritul'}
+            >
+              <Wind size={16} className="shrink-0" />
+              <span>{isVents ? 'SWITCH TO ROOM CAMS' : 'SWITCH TO VENTS CAM'}</span>
+            </button>
+          )}
+
           {/* Map Header */}
           <div className="text-[9px] sm:text-xs font-bold text-emerald-400 uppercase tracking-wider mb-1 flex items-center justify-between border-b border-emerald-900/60 pb-1">
             <div className="flex items-center gap-1.5">
@@ -377,22 +381,6 @@ export default function CameraMonitor({
             </div>
 
             <div className="flex items-center gap-1">
-              {/* SWITCH TO VENTS TOGGLE (Item 21) */}
-              {canSwitchToVents && (
-                <button
-                  onClick={onToggleVentMode}
-                  className={`px-1.5 py-0.5 rounded text-[8px] sm:text-[9px] font-bold border transition cursor-pointer flex items-center gap-1 ${
-                    isVents
-                      ? 'bg-cyan-700 hover:bg-cyan-600 border-cyan-400 text-white shadow-[0_0_10px_#22d3ee]'
-                      : 'bg-neutral-900 hover:bg-cyan-950 border-neutral-700 text-cyan-300'
-                  }`}
-                  title={isVents ? 'Switch back to Room Cameras' : 'Switch to Vent Cams to monitor vents'}
-                >
-                  <Layers size={10} />
-                  <span>{isVents ? 'ROOM CAMS' : 'VENTS'}</span>
-                </button>
-              )}
-
               <button
                 onClick={() => setIsMapMinimized(prev => !prev)}
                 className="px-1 py-0.5 rounded bg-emerald-950 hover:bg-emerald-900 border border-emerald-700/60 text-emerald-300 text-[8px] transition active:scale-95 cursor-pointer"
@@ -620,8 +608,8 @@ export default function CameraMonitor({
             </div>
           )}
 
-          {/* SCARE AUDIO BUTTON (When in Normal Rooms Mode) */}
-          {!isVents && (
+          {/* SCARE AUDIO BUTTON (Only when in Normal Rooms Mode AND Abhishek is selected) */}
+          {!isVents && gameState.ab?.enabled && (
             <div className="pt-1 border-t border-emerald-900/50 mt-1">
               <button
                 onClick={handleScareClick}

@@ -11,9 +11,11 @@ export default function DeskTerminalModal({
   onClose,
   gameState,
   onCompleteUpload,
-  onRefreshState
+  onRefreshState,
+  onGameEvent = null
 }) {
   const [activeTab, setActiveTab] = useState('UPLOAD'); // 'UPLOAD' | 'FILES' | 'MAINTAIN'
+  const [ryanHackAlert, setRyanHackAlert] = useState(null);
 
   // --- UPLOAD STATE ---
   const [uploadStep, setUploadStep] = useState('CONFIRM'); // 'CONFIRM' | 'QUESTION' | 'PROMPT_DANNY_1' | 'UPLOADING' | 'PROMPT_DANNY_2' | 'COMPLETE'
@@ -62,6 +64,10 @@ export default function DeskTerminalModal({
       setDannyVibrantInput('');
       setDannyVibrantWarning(null);
       setUploadCooldownMsg(null);
+      setRyanHackAlert(null);
+      if (!gameStateRef.current?.ryan?.enabled) {
+        setActiveTab(prev => (prev === 'FILES' ? 'UPLOAD' : prev));
+      }
 
       // Pick a random PCM question for Vijitha
       const questions = [
@@ -247,17 +253,17 @@ export default function DeskTerminalModal({
 
   // --- RYAN FILES HANDLERS ---
   const handleTransferFile = (fileName) => {
-    gameState.transferFile(fileName);
+    const ok = gameState.transferFile(fileName, onGameEvent);
+    if (!ok) {
+      soundManager.playStaticBurst(0.35, 0.55);
+      setRyanHackAlert('RYAN PENETRATED YOUR COMPUTER! (-8% POWER & SYSTEM CRASHED)');
+      setTimeout(() => setRyanHackAlert(null), 6000);
+    }
     onRefreshState();
   };
 
   const handleDeleteFile = (fileName) => {
-    gameState.deleteFile(fileName);
-    onRefreshState();
-  };
-
-  const handleRunExeFile = (fileName) => {
-    gameState.runFile(fileName);
+    gameState.deleteFile(fileName, onGameEvent);
     onRefreshState();
   };
 
@@ -353,21 +359,20 @@ export default function DeskTerminalModal({
             <span>UPLOAD ({gameState.uploadTask?.toUpperCase() || 'LIGIN'})</span>
           </button>
 
-          <button
-            onClick={() => setActiveTab('FILES')}
-            disabled={uploadStep === 'UPLOADING'}
-            className={`flex-1 py-1.5 px-2 rounded text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer relative ${
-              activeTab === 'FILES'
-                ? 'bg-amber-600 text-white shadow-[0_0_12px_rgba(217,119,6,0.6)]'
-                : 'bg-black/40 text-gray-400 hover:text-white'
-            }`}
-          >
-            <Folder size={14} />
-            <span>FILES (RYAN)</span>
-            {gameState.ryan?.enabled && gameState.ryan.files.some(f => f.type === 'exe' && !f.deleted) && (
-              <span className="w-2 h-2 rounded-full bg-red-500 animate-ping absolute top-1 right-2" />
-            )}
-          </button>
+          {Boolean(gameState.ryan?.enabled) && (
+            <button
+              onClick={() => setActiveTab('FILES')}
+              disabled={uploadStep === 'UPLOADING'}
+              className={`flex-1 py-1.5 px-2 rounded text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer relative ${
+                activeTab === 'FILES'
+                  ? 'bg-amber-600 text-white shadow-[0_0_12px_rgba(217,119,6,0.6)]'
+                  : 'bg-black/40 text-gray-400 hover:text-white'
+              }`}
+            >
+              <Folder size={14} />
+              <span>FILES (RYAN)</span>
+            </button>
+          )}
 
           <button
             onClick={() => setActiveTab('MAINTAIN')}
@@ -654,22 +659,29 @@ export default function DeskTerminalModal({
           {/* ============================================================== */}
           {/* TAB 2: FILES (Ryan File Management & Trojan .exe defense)        */}
           {/* ============================================================== */}
-          {activeTab === 'FILES' && (
+          {activeTab === 'FILES' && Boolean(gameState.ryan?.enabled) && (
             <div className="space-y-3">
               <div className="bg-neutral-900/90 border border-neutral-800 p-2.5 rounded-lg flex items-center justify-between text-xs">
                 <div>
                   <span className="font-bold text-amber-400">RYAN FILE REPOSITORY // Files-Ryan</span>
                   <div className="text-[10px] text-gray-400">
-                    Click each file to Transfer. <strong className="text-red-400">WARNING:</strong> Delete any .exe files before 3:00 AM!
+                    Transfer normal files and <strong className="text-amber-300">DELETE any .exe files</strong> before 3:00 AM!
                   </div>
                 </div>
               </div>
 
+              {(ryanHackAlert || gameState.ryan?.penetrated) && (
+                <div className="p-2.5 bg-red-950/90 border-2 border-red-500 text-yellow-300 text-xs font-black rounded-lg flex items-center gap-2 animate-pulse shadow-[0_0_20px_rgba(239,68,68,0.6)]">
+                  <AlertTriangle size={16} className="text-red-400 shrink-0" />
+                  <span>{ryanHackAlert || 'RYAN PENETRATED YOUR COMPUTER'}</span>
+                </div>
+              )}
+
               {/* File List Grid */}
               <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">
                 {gameState.ryan?.files.map((file, idx) => {
-                  const isExe = file.type === 'exe';
                   const isDeleted = Boolean(file.deleted);
+                  const isBreached = Boolean(file.penetrated);
 
                   return (
                     <div
@@ -677,8 +689,8 @@ export default function DeskTerminalModal({
                       className={`p-2 rounded-lg border flex flex-col justify-between transition ${
                         isDeleted
                           ? 'bg-neutral-950/50 border-neutral-900 opacity-40'
-                          : isExe
-                          ? 'bg-red-950/40 border-red-600/80 shadow-[0_0_12px_rgba(239,68,68,0.3)]'
+                          : isBreached
+                          ? 'bg-red-950/50 border-red-500 shadow-[0_0_12px_rgba(239,68,68,0.4)]'
                           : file.transferred
                           ? 'bg-emerald-950/40 border-emerald-600/60'
                           : 'bg-neutral-900/80 border-neutral-800'
@@ -686,61 +698,50 @@ export default function DeskTerminalModal({
                     >
                       <div className="flex items-center gap-2 mb-2">
                         <div className="w-10 h-10 rounded overflow-hidden bg-black shrink-0 border border-neutral-700 flex items-center justify-center">
-                          {isExe ? (
-                            <AlertTriangle size={18} className="text-red-500 animate-pulse" />
-                          ) : (
-                            <img src={file.src} alt={file.name} className="w-full h-full object-cover" />
-                          )}
+                          <img src={file.src} alt={file.name} className="w-full h-full object-cover" />
                         </div>
 
                         <div className="overflow-hidden flex-1">
-                          <div className={`text-xs font-bold truncate ${isExe ? 'text-red-300' : 'text-gray-200'}`}>
+                          <div className="text-xs font-bold truncate text-gray-200">
                             {file.name}
                           </div>
                           <div className="text-[9px] text-gray-500">
-                            {file.size} • {isDeleted ? 'DELETED' : file.transferred ? 'TRANSFERRED' : 'PENDING'}
+                            {file.size} • {isDeleted ? 'DELETED' : isBreached ? 'BREACHED' : file.transferred ? 'TRANSFERRED' : 'PENDING'}
                           </div>
                         </div>
                       </div>
 
-                      {/* Actions */}
+                      {/* Actions: Every file has both Transfer and Delete */}
                       <div className="flex gap-1 pt-1 border-t border-neutral-800">
-                        {isExe ? (
-                          !isDeleted ? (
-                            <>
-                              <button
-                                onClick={() => handleDeleteFile(file.name)}
-                                className="flex-1 py-1 bg-red-700 hover:bg-red-600 text-white font-bold text-[10px] rounded transition flex items-center justify-center gap-1 cursor-pointer"
-                              >
-                                <Trash2 size={11} />
-                                <span>DELETE FILE</span>
-                              </button>
-                              <button
-                                onClick={() => handleRunExeFile(file.name)}
-                                className="py-1 px-2 bg-neutral-900 hover:bg-neutral-800 border border-neutral-700 text-gray-400 text-[10px] rounded cursor-pointer"
-                                title="Run Executable"
-                              >
-                                RUN
-                              </button>
-                            </>
-                          ) : (
-                            <span className="text-[9px] text-neutral-500 font-bold w-full text-center py-1">
-                              SAFE // FILE PURGED
-                            </span>
-                          )
+                        {isDeleted ? (
+                          <span className="text-[9px] text-neutral-500 font-bold w-full text-center py-1">
+                            FILE DELETED
+                          </span>
                         ) : (
-                          <button
-                            onClick={() => handleTransferFile(file.name)}
-                            disabled={file.transferred}
-                            className={`w-full py-1 rounded text-[10px] font-bold transition flex items-center justify-center gap-1 cursor-pointer ${
-                              file.transferred
-                                ? 'bg-emerald-950 border border-emerald-600 text-emerald-300 cursor-default'
-                                : 'bg-neutral-800 hover:bg-neutral-700 text-gray-200 border border-neutral-600 active:scale-95'
-                            }`}
-                          >
-                            {file.transferred ? <Check size={11} /> : <ArrowRight size={11} />}
-                            <span>{file.transferred ? 'TRANSFERRED' : 'TRANSFER'}</span>
-                          </button>
+                          <>
+                            <button
+                              onClick={() => handleTransferFile(file.name)}
+                              disabled={file.transferred || isBreached}
+                              className={`flex-1 py-1 rounded text-[10px] font-bold transition flex items-center justify-center gap-1 ${
+                                isBreached
+                                  ? 'bg-red-950 border border-red-600 text-red-300 cursor-not-allowed'
+                                  : file.transferred
+                                  ? 'bg-emerald-950 border border-emerald-600 text-emerald-300 cursor-default'
+                                  : 'bg-neutral-800 hover:bg-neutral-700 text-gray-200 border border-neutral-600 active:scale-95 cursor-pointer'
+                              }`}
+                            >
+                              {file.transferred ? <Check size={11} /> : <ArrowRight size={11} />}
+                              <span>{isBreached ? 'HACKED' : file.transferred ? 'DONE' : 'TRANSFER'}</span>
+                            </button>
+                            <button
+                              onClick={() => handleDeleteFile(file.name)}
+                              className="py-1 px-2 bg-neutral-900 hover:bg-neutral-800 border border-neutral-700 text-gray-300 hover:text-white font-bold text-[10px] rounded transition flex items-center justify-center gap-1 cursor-pointer active:scale-95"
+                              title="Delete File"
+                            >
+                              <Trash2 size={11} />
+                              <span>DELETE</span>
+                            </button>
+                          </>
                         )}
                       </div>
                     </div>

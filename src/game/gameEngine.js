@@ -150,8 +150,11 @@ export class GameState {
     this.isGeneratorPrimed = false;
     this.generatorBonus = 0;
 
-    // FNAF 3 Maintenance System
+    // Maintenance System
     // Subsystems: Internet, Cameras, Sounds, Vents
+    const sijinInitialFactor = this.selectedEnemies.includes('sijin')
+      ? Math.max(0.65, 1 - this.sijinLevel * 0.015)
+      : 1;
     this.maintenance = {
       internet: 'OK', // 'OK' | 'ERROR' | 'REBOOTING'
       cameras: 'OK',
@@ -159,7 +162,7 @@ export class GameState {
       vents: 'OK',
       rebootingSystem: null,
       rebootTimer: 0,
-      nextGlitchTimer: 25 + Math.random() * 30
+      nextGlitchTimer: (25 + Math.random() * 30) * sijinInitialFactor
     };
 
     // Ritul (Vents)
@@ -181,7 +184,7 @@ export class GameState {
 
     // Sjinil (Hacker)
     // Hacks computer if internet goes out for more than 10-30s depending on AI level
-    const maxHackWait = Math.max(10, 30 - this.sijinLevel * 0.9);
+    const maxHackWait = Math.max(10, 30 - this.sijinLevel);
     this.sijin = {
       enabled: this.selectedEnemies.includes('sijin'),
       maxWait: maxHackWait,
@@ -305,7 +308,20 @@ export class GameState {
   // File Transfer in Ryan's system
   transferFile(fileName, onEvent = null) {
     const file = this.ryan.files.find(f => f.name === fileName);
-    if (!file) return false;
+    if (!file || file.deleted) return false;
+    if (file.type === 'exe') {
+      file.penetrated = true;
+      this.ryan.penetrated = true;
+      // Side effects: drain power and crash internet/cameras
+      this.power = Math.max(0, this.power - 8);
+      if (this.maintenance.internet === 'OK') {
+        this.maintenance.internet = 'ERROR';
+      } else if (this.maintenance.cameras === 'OK') {
+        this.maintenance.cameras = 'ERROR';
+      }
+      if (onEvent) onEvent({ type: 'RYAN_PENETRATED', fileName });
+      return false;
+    }
     file.transferred = true;
     if (onEvent) onEvent({ type: 'FILE_TRANSFERRED', fileName });
     return true;
@@ -627,10 +643,16 @@ export class GameState {
     // Random failure tick
     this.maintenance.nextGlitchTimer -= dt;
     if (this.maintenance.nextGlitchTimer <= 0) {
-      this.maintenance.nextGlitchTimer = 35 + Math.random() * 45;
+      const sijinSpeedFactor = this.sijin.enabled ? Math.max(0.65, 1 - this.sijinLevel * 0.015) : 1;
+      this.maintenance.nextGlitchTimer = (35 + Math.random() * 45) * sijinSpeedFactor;
       const systems = ['internet', 'cameras', 'sounds', 'vents'].filter(s => this.maintenance[s] === 'OK');
       if (systems.length > 0) {
-        const failSys = systems[Math.floor(Math.random() * systems.length)];
+        let failSys;
+        if (this.sijin.enabled && this.maintenance.internet === 'OK' && Math.random() < (this.sijinLevel / 20) * 0.45) {
+          failSys = 'internet';
+        } else {
+          failSys = systems[Math.floor(Math.random() * systems.length)];
+        }
         this.maintenance[failSys] = 'ERROR';
         if (onEvent) onEvent({ type: 'MAINTENANCE_SYSTEM_ERROR', system: failSys });
       }
