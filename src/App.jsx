@@ -40,11 +40,31 @@ export default function App() {
 
   const customConfigRef = useRef(null);
   const lastMovementPlayedFootstepsRef = useRef(false);
+  const activeGameRef = useRef(null);
+  const transientTimeoutsRef = useRef([]);
+
+  const scheduleTransientTimeout = useCallback((fn, delayMs) => {
+    const id = setTimeout(fn, delayMs);
+    transientTimeoutsRef.current.push(id);
+    return id;
+  }, []);
+
+  const clearTransientState = useCallback(() => {
+    transientTimeoutsRef.current.forEach((id) => clearTimeout(id));
+    transientTimeoutsRef.current = [];
+    setCameraGlitch(false);
+    setIsDoorBanging(false);
+    setScareSubtitle(null);
+    setRyanPenetratedMessage(null);
+    setSjinilHackedMessage(null);
+  }, []);
 
   // Stable clone of GameState to trigger React re-renders
   const refreshGameState = useCallback((state) => {
     if (!state) return null;
-    return Object.assign(Object.create(Object.getPrototypeOf(state)), state);
+    const cloned = Object.assign(Object.create(Object.getPrototypeOf(state)), state);
+    activeGameRef.current = cloned;
+    return cloned;
   }, []);
 
   // Start game shift with custom configuration
@@ -55,10 +75,14 @@ export default function App() {
     lastMovementPlayedFootstepsRef.current = false;
     setIsPaused(false);
     customConfigRef.current = customConfig;
-    setRyanPenetratedMessage(null);
-    setSjinilHackedMessage(null);
+
+    if (activeGameRef.current?.destroy) {
+      activeGameRef.current.destroy();
+    }
+    clearTransientState();
 
     const newGame = new GameState(customConfig);
+    activeGameRef.current = newGame;
     setGameState(newGame);
     setScreen('INTRO');
   };
@@ -87,8 +111,11 @@ export default function App() {
     soundManager.stopSprintRunning();
     soundManager.stopBlackoutMusic();
     setIsPaused(false);
-    setRyanPenetratedMessage(null);
-    setSjinilHackedMessage(null);
+    if (activeGameRef.current?.destroy) {
+      activeGameRef.current.destroy();
+    }
+    clearTransientState();
+    setGameState(null);
     setScreen('MENU');
     soundManager.playMenuBgm();
   };
@@ -124,7 +151,7 @@ export default function App() {
         if (event.animatronic && ['aadesh', 'johann', 'ab'].includes(event.animatronic)) {
           setCameraGlitch(true);
           soundManager.playStaticBurst(0.12, 0.18);
-          setTimeout(() => setCameraGlitch(false), 180);
+          scheduleTransientTimeout(() => setCameraGlitch(false), 180);
 
           if (lastMovementPlayedFootstepsRef.current) {
             lastMovementPlayedFootstepsRef.current = false;
@@ -143,27 +170,28 @@ export default function App() {
       case 'JOHANN_RETREAT':
       case 'AB_SCARED':
         setCameraGlitch(true);
-        setTimeout(() => setCameraGlitch(false), 180);
+        scheduleTransientTimeout(() => setCameraGlitch(false), 180);
         break;
 
       case 'RYAN_PENETRATED':
         setCameraGlitch(true);
-        soundManager.playStaticBurst(0.3, 0.5);
+        soundManager.playStaticBurst(0.45, 0.7);
         setRyanPenetratedMessage('RYAN PENETRATED YOUR COMPUTER');
-        setTimeout(() => setCameraGlitch(false), 300);
-        setTimeout(() => setRyanPenetratedMessage(null), 8000);
+        scheduleTransientTimeout(() => setCameraGlitch(false), 450);
         break;
 
       case 'RYAN_COOKED_COMPUTER':
         setCameraGlitch(true);
-        soundManager.playStaticBurst(0.5, 0.8);
+        soundManager.playStaticBurst(0.6, 0.9);
         setRyanPenetratedMessage('Sijinil and Ryan cooked your computer.');
+        scheduleTransientTimeout(() => setCameraGlitch(false), 550);
         break;
 
       case 'SJINIL_HACKED_COMPUTER':
         setCameraGlitch(true);
-        soundManager.playStaticBurst(0.4, 0.7);
+        soundManager.playStaticBurst(0.55, 0.85);
         setSjinilHackedMessage('SJINIL HACKED YOUR SYSTEM! ACCESS DENIED');
+        scheduleTransientTimeout(() => setCameraGlitch(false), 550);
         break;
 
       case 'GENERATOR_PRIMED':
@@ -215,6 +243,7 @@ export default function App() {
 
       case 'JUMPSCARE':
         setIsPaused(false);
+        clearTransientState();
         soundManager.stopFootstepClip();
         soundManager.stopHeartbeat();
         soundManager.stopSprintRunning();
@@ -225,6 +254,7 @@ export default function App() {
 
       case 'GAME_WIN':
         setIsPaused(false);
+        clearTransientState();
         soundManager.stopFootstepClip();
         soundManager.stopFan();
         soundManager.stopHeartbeat();
@@ -240,7 +270,7 @@ export default function App() {
       default:
         break;
     }
-  }, []);
+  }, [clearTransientState, scheduleTransientTimeout]);
 
   // Main Active Game Loop
   useEffect(() => {
@@ -253,7 +283,12 @@ export default function App() {
       lastTime = now;
 
       gameState.tick(dt, handleGameEvent);
-      setGameState(prev => (prev ? Object.assign(Object.create(Object.getPrototypeOf(prev)), prev) : prev));
+      setGameState(prev => {
+        if (!prev) return prev;
+        const cloned = Object.assign(Object.create(Object.getPrototypeOf(prev)), prev);
+        activeGameRef.current = cloned;
+        return cloned;
+      });
     }, 100);
 
     return () => clearInterval(interval);

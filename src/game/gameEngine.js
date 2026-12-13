@@ -87,10 +87,50 @@ export function getUsageBars(state) {
   return Math.min(5, bars);
 }
 
+export function getCompromisedInfo(state) {
+  if (!state) {
+    return { isCompromised: false, isFatal: false, who: null, title: null, detail: null };
+  }
+  const cooked = Boolean(state.ryan?.cooked);
+  const sijinHacked = Boolean(state.sijin?.hasHacked);
+  const ryanPenetrated = Boolean(state.ryan?.penetrated);
+
+  if (cooked || (sijinHacked && ryanPenetrated)) {
+    return {
+      isCompromised: true,
+      isFatal: true,
+      who: 'ryan_sijin',
+      title: 'SIJINIL AND RYAN COOKED YOUR COMPUTER',
+      detail: 'Terminal integrity destroyed. OMR uploads and system controls are locked out.'
+    };
+  }
+  if (sijinHacked) {
+    return {
+      isCompromised: true,
+      isFatal: true,
+      who: 'sijin',
+      title: 'SJINIL HACKED YOUR SYSTEM! ACCESS DENIED',
+      detail: 'Internet stayed offline too long. Sjinil hijacked the terminal and disabled uploads.'
+    };
+  }
+  if (ryanPenetrated) {
+    return {
+      isCompromised: true,
+      isFatal: false,
+      who: 'ryan',
+      title: 'RYAN PENETRATED YOUR COMPUTER',
+      detail: 'Malicious .exe transferred! OMR upload subsystem corrupted and camera feeds heavily glitched.'
+    };
+  }
+  return { isCompromised: false, isFatal: false, who: null, title: null, detail: null };
+}
+
 export class GameState {
   constructor(customConfig = null) {
     const config = { ...DEFAULT_CONFIG, ...(customConfig || {}) };
     this.customConfig = config;
+    this.isDestroyed = false;
+    this._pendingTimers = [];
 
     // Room Selection
     this.selectedRooms = Array.isArray(config.selectedRooms) && config.selectedRooms.length >= 6
@@ -251,6 +291,15 @@ export class GameState {
     return getUsageBars(this);
   }
 
+  destroy() {
+    this.isDestroyed = true;
+    this.isOmrUploading = false;
+    if (Array.isArray(this._pendingTimers)) {
+      this._pendingTimers.forEach((id) => clearTimeout(id));
+      this._pendingTimers = [];
+    }
+  }
+
   // Toggle Vent Cam Mode
   toggleVentCamMode() {
     this.isVentCamMode = !this.isVentCamMode;
@@ -312,6 +361,7 @@ export class GameState {
     if (file.type === 'exe') {
       file.penetrated = true;
       this.ryan.penetrated = true;
+      this.isOmrUploading = false;
       // Side effects: drain power and crash internet/cameras
       this.power = Math.max(0, this.power - 8);
       if (this.maintenance.internet === 'OK') {
@@ -342,6 +392,7 @@ export class GameState {
     if (!file) return false;
     if (file.type === 'exe' && !file.deleted) {
       this.ryan.penetrated = true;
+      this.isOmrUploading = false;
       if (onEvent) onEvent({ type: 'RYAN_PENETRATED' });
       return true;
     }
@@ -521,7 +572,7 @@ export class GameState {
   }
 
   tick(dt, onEvent) {
-    if (this.isGameOver || this.isGameWon) return;
+    if (this.isDestroyed || this.isGameOver || this.isGameWon) return;
 
     // Scare cooldown
     if (this.scareCooldown > 0) {
@@ -546,10 +597,12 @@ export class GameState {
           const undeletedExes = this.ryan.files.filter(f => f.type === 'exe' && !f.deleted);
           if (undeletedExes.length > 0) {
             this.ryan.cooked = true;
+            this.isOmrUploading = false;
             onEvent({ type: 'RYAN_COOKED_COMPUTER' });
-            setTimeout(() => {
-              this.triggerJumpscare('ryan', onEvent);
-            }, 3000);
+            const timerId = setTimeout(() => {
+              if (!this.isDestroyed) this.triggerJumpscare('ryan', onEvent);
+            }, 3400);
+            this._pendingTimers.push(timerId);
             return;
           }
         }
@@ -678,10 +731,12 @@ export class GameState {
       if (this.sijin.offlineTimer >= this.sijin.maxWait && !this.sijin.hasHacked) {
         this.sijin.hasHacked = true;
         this.sijin.isHacking = true;
+        this.isOmrUploading = false;
         if (onEvent) onEvent({ type: 'SJINIL_HACKED_COMPUTER' });
-        setTimeout(() => {
-          this.triggerJumpscare('sijin', onEvent);
-        }, 3200);
+        const timerId = setTimeout(() => {
+          if (!this.isDestroyed) this.triggerJumpscare('sijin', onEvent);
+        }, 3400);
+        this._pendingTimers.push(timerId);
       }
     } else {
       this.sijin.offlineTimer = Math.max(0, this.sijin.offlineTimer - dt * 1.5);
@@ -908,8 +963,9 @@ export class GameState {
   }
 
   triggerJumpscare(who, onEvent) {
-    if (this.isGameOver) return;
+    if (this.isDestroyed || this.isGameOver) return;
     this.isGameOver = true;
+    this.isOmrUploading = false;
     this.jumpscareWho = who;
     this.isMonitorOpen = false;
     this.isMaskOn = false;

@@ -3,7 +3,7 @@ import {
   Camera, AlertTriangle, ChevronDown, ChevronUp, Volume2, Radio,
   Wind, ShieldCheck, ShieldAlert, Zap, Layers, RefreshCw, EyeOff
 } from 'lucide-react';
-import { ALL_ROOMS, VENT_ROOMS } from '../game/gameEngine';
+import { ALL_ROOMS, VENT_ROOMS, getCompromisedInfo } from '../game/gameEngine';
 import { soundManager } from '../audio/SoundManager';
 import { formatGameClock } from '../utils/clock';
 
@@ -167,11 +167,12 @@ export default function CameraMonitor({
 
   // Vents toggle available ONLY when Ritul is selected
   const canSwitchToVents = Boolean(gameState.ritul?.enabled);
+  const compromised = getCompromisedInfo(gameState);
 
   return (
     <div className="fixed inset-0 z-45 bg-black flex flex-col justify-between overflow-hidden monitor-flip-up select-none font-mono">
       {/* CCTV Viewport Container */}
-      <div className="relative flex-1 w-full h-full overflow-hidden bg-neutral-950 flex items-center justify-center">
+      <div className={`relative flex-1 w-full h-full overflow-hidden bg-neutral-950 flex items-center justify-center ${compromised.isCompromised ? 'heavy-glitch-feed' : ''}`}>
         {/* Pre-mounted image for current room or vent */}
         {!isCamerasBroken ? (
           <img
@@ -180,7 +181,11 @@ export default function CameraMonitor({
             alt={activeRoom.name}
             loading="eager"
             decoding="sync"
-            className="absolute inset-0 w-full h-full object-cover filter brightness-[0.78] contrast-125 transition-opacity duration-75 opacity-100 z-10"
+            className={`absolute inset-0 w-full h-full object-cover filter transition-opacity duration-75 opacity-100 z-10 ${
+              compromised.isCompromised
+                ? 'brightness-[0.65] contrast-200 saturate-200 hue-rotate-15'
+                : 'brightness-[0.78] contrast-125'
+            }`}
           />
         ) : (
           <div className="absolute inset-0 z-15 bg-black flex flex-col items-center justify-center static-fuzz text-center p-4">
@@ -224,22 +229,35 @@ export default function CameraMonitor({
           </div>
         )}
 
-        {/* RYAN PENETRATED YOUR COMPUTER BANNER */}
-        {ryanPenetratedMessage && (
-          <div className="absolute top-20 inset-x-0 z-50 flex justify-center pointer-events-none animate-bounce">
-            <div className="bg-red-950/95 border-3 border-red-500 text-yellow-300 px-5 py-2.5 rounded-xl font-black text-sm sm:text-base md:text-lg shadow-[0_0_40px_rgba(239,68,68,1)] flex items-center gap-2">
-              <AlertTriangle size={22} className="text-red-500 animate-spin shrink-0" />
-              <span className="glitch-text uppercase tracking-widest">{ryanPenetratedMessage}</span>
-            </div>
-          </div>
+        {/* HEAVY PERSISTENT BREACH GLITCH OVERLAY (Only during compromised playthrough) */}
+        {compromised.isCompromised && (
+          <>
+            <div className="absolute inset-0 z-30 pointer-events-none static-fuzz opacity-65" />
+            <div className="absolute inset-0 z-31 pointer-events-none bg-red-900/20 mix-blend-color-dodge animate-pulse" />
+            <div className="absolute top-[18%] inset-x-0 h-4 bg-red-500/45 mix-blend-screen glitch-slice-bar z-32 pointer-events-none" />
+            <div className="absolute top-[52%] inset-x-0 h-5 bg-cyan-400/35 mix-blend-screen glitch-slice-bar z-32 pointer-events-none" />
+            <div className="absolute top-[78%] inset-x-0 h-3 bg-emerald-400/45 mix-blend-screen glitch-slice-bar z-32 pointer-events-none" />
+          </>
         )}
 
-        {/* SJINIL HACKED COMPUTER BANNER */}
-        {sjinilHackedMessage && (
-          <div className="absolute top-20 inset-x-0 z-50 flex justify-center pointer-events-none animate-bounce">
-            <div className="bg-emerald-950/95 border-3 border-emerald-400 text-emerald-200 px-5 py-2.5 rounded-xl font-black text-sm sm:text-base md:text-lg shadow-[0_0_40px_rgba(16,185,129,1)] flex items-center gap-2">
-              <Zap size={22} className="text-emerald-400 animate-ping shrink-0" />
-              <span className="uppercase tracking-widest">{sjinilHackedMessage}</span>
+        {/* COMPROMISED COMPUTER / BREACH BANNER ON CAMERAS */}
+        {(compromised.isCompromised || ryanPenetratedMessage || sjinilHackedMessage) && (
+          <div className="absolute top-16 sm:top-20 inset-x-2 z-50 flex justify-center pointer-events-none animate-bounce">
+            <div
+              className={`border-3 px-4 sm:px-6 py-2.5 rounded-xl font-black text-xs sm:text-base md:text-lg flex items-center gap-2 text-center shadow-2xl ${
+                compromised.who === 'sijin' || sjinilHackedMessage
+                  ? 'bg-emerald-950/95 border-emerald-400 text-emerald-200 shadow-[0_0_45px_rgba(16,185,129,1)]'
+                  : 'bg-red-950/95 border-red-500 text-yellow-300 shadow-[0_0_45px_rgba(239,68,68,1)]'
+              }`}
+            >
+              {compromised.who === 'sijin' || sjinilHackedMessage ? (
+                <Zap size={22} className="text-emerald-400 animate-ping shrink-0" />
+              ) : (
+                <AlertTriangle size={22} className="text-red-500 animate-spin shrink-0" />
+              )}
+              <span className="glitch-text uppercase tracking-widest">
+                {compromised.title || ryanPenetratedMessage || sjinilHackedMessage}
+              </span>
             </div>
           </div>
         )}

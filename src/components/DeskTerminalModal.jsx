@@ -2,9 +2,10 @@ import React, { useState, useEffect, useRef } from 'react';
 import {
   X, Upload, Folder, Wrench, AlertTriangle, CheckCircle2, RefreshCw,
   Trash2, ArrowRight, ShieldAlert, Wifi, Camera, Volume2, Wind,
-  FileText, Check, HelpCircle, Lock, Radio
+  FileText, Check, HelpCircle, Lock, Radio, Zap
 } from 'lucide-react';
 import { soundManager } from '../audio/SoundManager';
+import { getCompromisedInfo } from '../game/gameEngine';
 
 export default function DeskTerminalModal({
   isOpen,
@@ -117,6 +118,22 @@ export default function DeskTerminalModal({
     };
   }, []);
 
+  const compromised = getCompromisedInfo(gameState);
+
+  // Immediately abort any active upload if Ryan or Sjinil compromises the computer
+  useEffect(() => {
+    if (!isOpen || !compromised.isCompromised) return;
+    if (uploadTimerRef.current) {
+      clearInterval(uploadTimerRef.current);
+      uploadTimerRef.current = null;
+    }
+    if (gameStateRef.current) {
+      gameStateRef.current.isOmrUploading = false;
+    }
+    setUploadProgress(0);
+    setUploadStep('CONFIRM');
+  }, [isOpen, compromised.isCompromised]);
+
   if (!isOpen || !gameState) return null;
 
   const isInternetDown = gameState.maintenance?.internet === 'ERROR';
@@ -125,6 +142,10 @@ export default function DeskTerminalModal({
 
   // --- UPLOAD HANDLERS ---
   const handleStartUploadProcess = () => {
+    if (compromised.isCompromised) {
+      setUploadCooldownMsg(compromised.title);
+      return;
+    }
     if (isInternetDown) {
       setUploadCooldownMsg('INTERNET OFFLINE // CANNOT UPLOAD');
       setTimeout(() => setUploadCooldownMsg(null), 2500);
@@ -396,7 +417,46 @@ export default function DeskTerminalModal({
           {/* ============================================================== */}
           {/* TAB 1: UPLOAD (Ligin, Sreekala, Vijitha, Danny)                  */}
           {/* ============================================================== */}
-          {activeTab === 'UPLOAD' && (
+          {activeTab === 'UPLOAD' && compromised.isCompromised && (
+            <div className="relative p-5 sm:p-6 bg-black border-2 border-red-600 rounded-xl text-center space-y-4 overflow-hidden heavy-glitch-feed shadow-[0_0_40px_rgba(239,68,68,0.65)]">
+              <div className="absolute inset-0 static-fuzz opacity-60 pointer-events-none" />
+              <div className="absolute top-[25%] inset-x-0 h-2 bg-red-500/50 glitch-slice-bar pointer-events-none" />
+              <div className="absolute top-[70%] inset-x-0 h-2 bg-cyan-400/40 glitch-slice-bar pointer-events-none" />
+
+              <div className="relative z-10 w-16 h-16 mx-auto rounded-full bg-red-950/90 border-2 border-red-500 flex items-center justify-center shadow-[0_0_25px_rgba(239,68,68,0.9)]">
+                {compromised.who === 'sijin' ? (
+                  <Zap size={32} className="text-emerald-400 animate-ping" />
+                ) : (
+                  <ShieldAlert size={32} className="text-red-500 animate-bounce" />
+                )}
+              </div>
+
+              <div className="relative z-10 space-y-1.5">
+                <div className="inline-block px-2.5 py-0.5 rounded bg-red-950 border border-red-500 text-[10px] font-bold text-red-300 uppercase tracking-widest">
+                  UPLOAD DISABLED // BREACH DETECTED
+                </div>
+                <h3
+                  className={`text-base sm:text-xl font-black uppercase tracking-wider glitch-text ${
+                    compromised.who === 'sijin' ? 'text-emerald-300' : 'text-yellow-300'
+                  }`}
+                >
+                  {compromised.title}
+                </h3>
+                <p className="text-xs text-gray-300 max-w-md mx-auto">
+                  {compromised.detail}
+                </p>
+              </div>
+
+              <button
+                onClick={onClose}
+                className="relative z-10 w-full py-2.5 bg-red-800 hover:bg-red-700 text-white font-bold text-xs rounded-lg border border-red-500 transition cursor-pointer uppercase"
+              >
+                CLOSE TERMINAL
+              </button>
+            </div>
+          )}
+
+          {activeTab === 'UPLOAD' && !compromised.isCompromised && (
             <div className="space-y-3">
               {uploadCooldownMsg && (
                 <div className="p-2 bg-red-950/80 border border-red-500 text-red-200 text-xs font-bold rounded flex items-center gap-2 animate-bounce">
@@ -659,7 +719,18 @@ export default function DeskTerminalModal({
           {/* ============================================================== */}
           {/* TAB 2: FILES (Ryan File Management & Trojan .exe defense)        */}
           {/* ============================================================== */}
-          {activeTab === 'FILES' && Boolean(gameState.ryan?.enabled) && (
+          {activeTab === 'FILES' && Boolean(gameState.ryan?.enabled) && compromised.isFatal && (
+            <div className="relative p-6 bg-black border-2 border-red-600 rounded-xl text-center space-y-3 overflow-hidden heavy-glitch-feed">
+              <div className="absolute inset-0 static-fuzz opacity-60 pointer-events-none" />
+              <ShieldAlert size={32} className="text-red-500 mx-auto animate-bounce relative z-10" />
+              <h3 className="text-base sm:text-lg font-black text-yellow-300 uppercase glitch-text relative z-10">
+                {compromised.title}
+              </h3>
+              <p className="text-xs text-gray-300 relative z-10">{compromised.detail}</p>
+            </div>
+          )}
+
+          {activeTab === 'FILES' && Boolean(gameState.ryan?.enabled) && !compromised.isFatal && (
             <div className="space-y-3">
               <div className="bg-neutral-900/90 border border-neutral-800 p-2.5 rounded-lg flex items-center justify-between text-xs">
                 <div>
@@ -752,9 +823,20 @@ export default function DeskTerminalModal({
           )}
 
           {/* ============================================================== */}
-          {/* TAB 3: MAINTAIN (FNAF 3 Maintenance System)                     */}
+          {/* TAB 3: MAINTAIN (Maintenance System)                           */}
           {/* ============================================================== */}
-          {activeTab === 'MAINTAIN' && (
+          {activeTab === 'MAINTAIN' && compromised.isFatal && (
+            <div className="relative p-6 bg-black border-2 border-red-600 rounded-xl text-center space-y-3 overflow-hidden heavy-glitch-feed">
+              <div className="absolute inset-0 static-fuzz opacity-60 pointer-events-none" />
+              <Zap size={32} className="text-emerald-400 mx-auto animate-ping relative z-10" />
+              <h3 className="text-base sm:text-lg font-black text-emerald-300 uppercase glitch-text relative z-10">
+                {compromised.title}
+              </h3>
+              <p className="text-xs text-gray-300 relative z-10">{compromised.detail}</p>
+            </div>
+          )}
+
+          {activeTab === 'MAINTAIN' && !compromised.isFatal && (
             <div className="space-y-3">
               <div className="bg-neutral-900/90 border border-neutral-800 p-2.5 rounded-lg flex items-center justify-between text-xs">
                 <div>
