@@ -85,7 +85,7 @@ export default function CameraMonitor({
         name: 'AB',
         photo: './assets/images/ab-cutout.png',
         pose: 'Lurking in Room',
-        posClass: 'bottom-8 sm:bottom-10 right-[22%] w-36 sm:w-48 md:w-64'
+        posClass: 'bottom-8 sm:bottom-10 right-[20%] sm:right-[30%] w-36 sm:w-48 md:w-64'
       });
     }
 
@@ -95,7 +95,7 @@ export default function CameraMonitor({
         name: 'AADESH',
         photo: './assets/images/aadesh-frontfacing-cutout.png',
         pose: 'Stalking Corridor',
-        posClass: 'bottom-8 sm:bottom-10 left-[30%] w-40 sm:w-52 md:w-64'
+        posClass: 'bottom-8 sm:bottom-10 left-[25%] sm:left-[34%] w-40 sm:w-52 md:w-64'
       });
     }
 
@@ -106,14 +106,14 @@ export default function CameraMonitor({
           name: 'DIPU',
           photo: './assets/images/dipu-frontfacing-cutout.png',
           pose: 'Dormant in Supply Room',
-          posClass: 'bottom-8 sm:bottom-10 left-[24%] w-36 sm:w-48 md:w-60'
+          posClass: 'bottom-8 sm:bottom-10 left-[20%] sm:left-[32%] w-36 sm:w-48 md:w-60'
         });
       } else if (gameState.dipu.room === activeRoom.id && gameState.dipu.stage === 1) {
         threats.push({
           name: 'DIPU',
           photo: './assets/images/dipu-random-cutout.png',
           pose: 'ALERT! Peeking Out!',
-          posClass: 'bottom-6 sm:bottom-8 left-[28%] w-44 sm:w-56 md:w-72'
+          posClass: 'bottom-6 sm:bottom-8 left-[24%] sm:left-[33%] w-44 sm:w-56 md:w-72'
         });
       } else if (activeRoom.id === 'CORRIDOR_A' && gameState.dipu.stage === 2) {
         threats.push({
@@ -131,7 +131,7 @@ export default function CameraMonitor({
         name: 'JOHANN',
         photo: './Fnak photos/Enemies/johann-2.png',
         pose: 'Roaming Facility',
-        posClass: 'bottom-6 sm:bottom-8 left-[20%] w-36 sm:w-48 md:w-60'
+        posClass: 'bottom-6 sm:bottom-8 left-[18%] sm:left-[30%] w-36 sm:w-48 md:w-60'
       });
     }
 
@@ -150,7 +150,7 @@ export default function CameraMonitor({
           name: 'MAHADEV',
           photo,
           pose: `Music Box Counter: ${Math.round(gameState.mahadev.counter)}%`,
-          posClass: 'bottom-6 sm:bottom-8 left-[35%] w-40 sm:w-52 md:w-64'
+          posClass: 'bottom-6 sm:bottom-8 left-1/2 -translate-x-1/2 w-40 sm:w-52 md:w-64'
         });
       }
     }
@@ -174,14 +174,26 @@ export default function CameraMonitor({
       <div className="relative flex-1 w-full h-full overflow-hidden bg-neutral-950 flex items-center justify-center">
         {/* Pre-mounted image for current room or vent */}
         {!isCamerasBroken ? (
-          <img
-            key={activeRoom.id}
-            src={activeRoom.image}
-            alt={activeRoom.name}
-            loading="eager"
-            decoding="sync"
-            className="absolute inset-0 w-full h-full object-cover filter brightness-[0.78] contrast-125 transition-opacity duration-75 opacity-100 z-10"
-          />
+          <>
+            {/* Ambient dimmed fill so widescreen edges match the feed without zooming the main photo */}
+            <img
+              key={`${activeRoom.id}-bg`}
+              src={activeRoom.image}
+              alt=""
+              aria-hidden="true"
+              loading="eager"
+              decoding="sync"
+              className="absolute inset-0 w-full h-full object-cover blur-2xl scale-105 opacity-25 brightness-50 pointer-events-none z-0"
+            />
+            <img
+              key={activeRoom.id}
+              src={activeRoom.image}
+              alt={activeRoom.name}
+              loading="eager"
+              decoding="sync"
+              className="relative w-full h-full object-contain filter brightness-[0.82] contrast-125 transition-opacity duration-75 opacity-100 z-10"
+            />
+          </>
         ) : (
           <div className="absolute inset-0 z-15 bg-black flex flex-col items-center justify-center static-fuzz text-center p-4">
             <EyeOff size={48} className="text-red-500 animate-pulse mb-3" />

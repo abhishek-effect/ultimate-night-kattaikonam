@@ -65,7 +65,7 @@ export default function OfficeView({
     const width = window.innerWidth;
     const clientX = e.clientX;
     const ratio = (clientX / width) * 2 - 1;
-    const maxPan = isPortrait ? 28 : 12;
+    const maxPan = isPortrait ? 28 : 2.8;
     setPanX(ratio * maxPan);
   };
 
@@ -80,7 +80,7 @@ export default function OfficeView({
     if (gameState.isMonitorOpen || touchStartXRef.current === null || !e.touches[0]) return;
     const clientX = e.touches[0].clientX;
     const diff = clientX - touchStartXRef.current;
-    const maxPan = isPortrait ? 30 : 16;
+    const maxPan = isPortrait ? 30 : 2.8;
     const newPan = currentPanRef.current - (diff / window.innerWidth) * (maxPan * 2.2);
     setPanX(Math.max(-maxPan, Math.min(maxPan, newPan)));
   };
@@ -131,8 +131,8 @@ export default function OfficeView({
       <div
         className="absolute inset-0 transition-transform duration-100 ease-out"
         style={{
-          width: isPortrait ? '230vw' : '120vw',
-          left: isPortrait ? '-65vw' : '-10vw',
+          width: isPortrait ? '230vw' : '106vw',
+          left: isPortrait ? '-65vw' : '-3vw',
           transform: `translateX(${-panX}%)`
         }}
       >

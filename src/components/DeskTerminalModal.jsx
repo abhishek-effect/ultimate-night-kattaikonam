@@ -19,11 +19,13 @@ export default function DeskTerminalModal({
   const [uploadStep, setUploadStep] = useState('CONFIRM'); // 'CONFIRM' | 'QUESTION' | 'PROMPT_DANNY_1' | 'UPLOADING' | 'PROMPT_DANNY_2' | 'COMPLETE'
   const [uploadProgress, setUploadProgress] = useState(0);
   const [uploadCooldownMsg, setUploadCooldownMsg] = useState(null);
+  const [uploadResult, setUploadResult] = useState(null);
 
   // Vijitha PCM state
   const [pcmQuestion, setPcmQuestion] = useState(null);
   const [pcmSelectedAnswer, setPcmSelectedAnswer] = useState(null);
   const [pcmError, setPcmError] = useState(false);
+  const [pcmLocked, setPcmLocked] = useState(false);
 
   // Danny Vibrant state
   const [dannyGreetingInput, setDannyGreetingInput] = useState('');
@@ -32,14 +34,29 @@ export default function DeskTerminalModal({
   const [dannyVibrantWarning, setDannyVibrantWarning] = useState(null);
 
   const uploadTimerRef = useRef(null);
+  const closeTimerRef = useRef(null);
+  const gameStateRef = useRef(gameState);
+  gameStateRef.current = gameState;
 
-  // Reset or initialize state when opening modal
+  // Reset or initialize state ONLY when modal opens/closes (not on every gameState tick!)
   useEffect(() => {
     if (isOpen) {
+      if (uploadTimerRef.current) {
+        clearInterval(uploadTimerRef.current);
+        uploadTimerRef.current = null;
+      }
+      if (closeTimerRef.current) {
+        clearTimeout(closeTimerRef.current);
+        closeTimerRef.current = null;
+      }
+      if (gameStateRef.current) gameStateRef.current.isOmrUploading = false;
+
       setUploadStep('CONFIRM');
       setUploadProgress(0);
+      setUploadResult(null);
       setPcmSelectedAnswer(null);
       setPcmError(false);
+      setPcmLocked(false);
       setDannyGreetingInput('');
       setDannyGreetingWarning(null);
       setDannyVibrantInput('');
@@ -60,14 +77,37 @@ export default function DeskTerminalModal({
         clearInterval(uploadTimerRef.current);
         uploadTimerRef.current = null;
       }
-      if (gameState) gameState.isOmrUploading = false;
+      if (closeTimerRef.current) {
+        clearTimeout(closeTimerRef.current);
+        closeTimerRef.current = null;
+      }
+      if (gameStateRef.current) gameStateRef.current.isOmrUploading = false;
     }
-  }, [isOpen, gameState]);
+  }, [isOpen]);
 
-  // Clean up timer on unmount
+  // Cancel immediately if blackout, jumpscare, or win occurs while terminal is open
+  useEffect(() => {
+    if (!isOpen || !gameState) return;
+    if (gameState.isBlackout || gameState.isGameOver || gameState.isGameWon) {
+      if (uploadTimerRef.current) {
+        clearInterval(uploadTimerRef.current);
+        uploadTimerRef.current = null;
+      }
+      if (closeTimerRef.current) {
+        clearTimeout(closeTimerRef.current);
+        closeTimerRef.current = null;
+      }
+      gameState.isOmrUploading = false;
+      onClose();
+    }
+  }, [isOpen, gameState?.isBlackout, gameState?.isGameOver, gameState?.isGameWon, onClose]);
+
+  // Clean up timers on unmount
   useEffect(() => {
     return () => {
       if (uploadTimerRef.current) clearInterval(uploadTimerRef.current);
+      if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
+      if (gameStateRef.current) gameStateRef.current.isOmrUploading = false;
     };
   }, []);
 
@@ -101,9 +141,11 @@ export default function DeskTerminalModal({
   };
 
   const handlePCMAnswer = (option) => {
+    if (pcmLocked) return;
     setPcmSelectedAnswer(option);
     if (option === pcmQuestion.answer) {
       setPcmError(false);
+      setPcmLocked(true);
       setTimeout(() => {
         runProgressBar(4000); // Vijitha is faster (~4s)
       }, 350);
@@ -134,6 +176,10 @@ export default function DeskTerminalModal({
 
   const handleDannyVibrantSubmit = () => {
     const trimmed = dannyVibrantInput.trim();
+    if (/[a-z]/.test(dannyVibrantInput)) {
+      setDannyVibrantWarning('Hey, say it energetically! Type "VIBRANT" in ALL CAPS.');
+      return;
+    }
     if (trimmed !== 'VIBRANT') {
       setDannyVibrantWarning('Type "VIBRANT" in all caps!');
       return;
@@ -143,10 +189,27 @@ export default function DeskTerminalModal({
     finalizeUpload();
   };
 
+  const handleCancelUpload = () => {
+    if (uploadTimerRef.current) {
+      clearInterval(uploadTimerRef.current);
+      uploadTimerRef.current = null;
+    }
+    if (gameStateRef.current) {
+      gameStateRef.current.isOmrUploading = false;
+    }
+    setUploadProgress(0);
+    setPcmLocked(false);
+    setUploadStep('CONFIRM');
+  };
+
   const runProgressBar = (durationMs, onFinishedCallback = null) => {
+    if (uploadTimerRef.current) {
+      clearInterval(uploadTimerRef.current);
+      uploadTimerRef.current = null;
+    }
     setUploadStep('UPLOADING');
     setUploadProgress(0);
-    gameState.isOmrUploading = true;
+    if (gameStateRef.current) gameStateRef.current.isOmrUploading = true;
 
     const intervalMs = 80;
     const increment = (intervalMs / durationMs) * 100;
@@ -159,7 +222,7 @@ export default function DeskTerminalModal({
         setUploadProgress(100);
         clearInterval(uploadTimerRef.current);
         uploadTimerRef.current = null;
-        gameState.isOmrUploading = false;
+        if (gameStateRef.current) gameStateRef.current.isOmrUploading = false;
 
         if (onFinishedCallback) {
           onFinishedCallback();
@@ -173,9 +236,11 @@ export default function DeskTerminalModal({
   };
 
   const finalizeUpload = () => {
+    const result = onCompleteUpload ? onCompleteUpload() : null;
+    setUploadResult(result);
     setUploadStep('COMPLETE');
-    if (onCompleteUpload) onCompleteUpload();
-    setTimeout(() => {
+    if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
+    closeTimerRef.current = setTimeout(() => {
       onClose();
     }, 2200);
   };
@@ -314,7 +379,7 @@ export default function DeskTerminalModal({
             }`}
           >
             <Wrench size={14} />
-            <span>MAINTAIN (FNAF 3)</span>
+            <span>MAINTAIN</span>
             {['internet', 'cameras', 'sounds', 'vents'].some(s => gameState.maintenance?.[s] === 'ERROR') && (
               <span className="w-2 h-2 rounded-full bg-red-500 animate-ping absolute top-1 right-2" />
             )}
@@ -453,8 +518,11 @@ export default function DeskTerminalModal({
                           setDannyGreetingWarning(null);
                         }
                       }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') handleDannyGreetingSubmit();
+                      }}
                       placeholder="TYPE IN ALL CAPS..."
-                      className="w-full py-2 px-3 bg-black border-2 border-neutral-700 focus:border-yellow-400 text-center text-sm font-bold text-white rounded uppercase tracking-wider"
+                      className="w-full py-2 px-3 bg-black border-2 border-neutral-700 focus:border-yellow-400 text-center text-sm font-bold text-white rounded tracking-wider"
                     />
 
                     {dannyGreetingWarning && (
@@ -503,6 +571,13 @@ export default function DeskTerminalModal({
                   <p className="text-[11px] text-gray-400">
                     Do not close the terminal during transmission.
                   </p>
+
+                  <button
+                    onClick={handleCancelUpload}
+                    className="w-full py-2 bg-red-700 hover:bg-red-600 text-white font-bold text-xs rounded-lg border border-red-500 transition cursor-pointer uppercase"
+                  >
+                    CANCEL UPLOAD
+                  </button>
                 </div>
               )}
 
@@ -524,11 +599,19 @@ export default function DeskTerminalModal({
                       type="text"
                       value={dannyVibrantInput}
                       onChange={(e) => {
-                        setDannyVibrantInput(e.target.value);
-                        setDannyVibrantWarning(null);
+                        const val = e.target.value;
+                        setDannyVibrantInput(val);
+                        if (/[a-z]/.test(val)) {
+                          setDannyVibrantWarning('Hey, say it energetically! Type "VIBRANT" in ALL CAPS.');
+                        } else {
+                          setDannyVibrantWarning(null);
+                        }
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') handleDannyVibrantSubmit();
                       }}
                       placeholder="TYPE RESPONSE IN ALL CAPS..."
-                      className="w-full py-2 px-3 bg-black border-2 border-neutral-700 focus:border-emerald-400 text-center text-sm font-bold text-white rounded uppercase tracking-wider"
+                      className="w-full py-2 px-3 bg-black border-2 border-neutral-700 focus:border-emerald-400 text-center text-sm font-bold text-white rounded tracking-wider"
                     />
 
                     {dannyVibrantWarning && (
@@ -554,9 +637,15 @@ export default function DeskTerminalModal({
                   <h3 className="text-base font-bold text-white uppercase">
                     UPLOAD VERIFIED & ACCEPTED
                   </h3>
-                  <p className="text-xs text-emerald-300">
-                    Hour shift calculated successfully!
-                  </p>
+                  {uploadResult?.hourSkipped ? (
+                    <p className="text-xs text-yellow-300 font-bold">
+                      ★ +1 HOUR SKIPPED! Time is now {uploadResult.newHour === 0 ? 12 : uploadResult.newHour} AM! ★
+                    </p>
+                  ) : (
+                    <p className="text-xs text-emerald-300">
+                      Batch progress: {gameState.omrUploadsInCycle}/{gameState.omrQuota} uploads toward next hour skip!
+                    </p>
+                  )}
                 </div>
               )}
             </div>

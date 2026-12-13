@@ -354,7 +354,6 @@ export default function App() {
   const handleOmrComplete = useCallback(() => {
     if (!gameState || gameState.isGameOver) return null;
     const result = gameState.completeOmrUpload(handleGameEvent);
-    soundManager.playUploadSuccess();
     setGameState(refreshGameState(gameState));
     return result;
   }, [gameState, refreshGameState, handleGameEvent]);
@@ -363,6 +362,11 @@ export default function App() {
   useEffect(() => {
     const handleKeyDown = (e) => {
       if (screen !== 'PLAYING') return;
+
+      const tag = e.target?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || e.target?.isContentEditable) {
+        return;
+      }
 
       if (e.code === 'Escape' || e.code === 'KeyP') {
         e.preventDefault();

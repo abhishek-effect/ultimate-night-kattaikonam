@@ -69,6 +69,8 @@ export default function TutorialGameplay({ onFinish, onStartNight1 }) {
     scareCooldown: scareCooldown,
     isOmrUploading: false,
     omrCooldown: 0,
+    omrUploadCount: stepActions.omrUploaded ? 1 : 0,
+    omrUploadsInCycle: stepActions.omrUploaded ? 1 : 0,
     omrQuota: 1,
     timeProgress: 0,
     isGeneratorAvailable: false,
@@ -323,6 +325,11 @@ export default function TutorialGameplay({ onFinish, onStartNight1 }) {
   // Keyboard shortcut listener for trial night
   useEffect(() => {
     const handleKeyDown = (e) => {
+      const tag = e.target?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || e.target?.isContentEditable) {
+        return;
+      }
+
       if (e.code === 'KeyD') {
         e.preventDefault();
         handleToggleDoor();
